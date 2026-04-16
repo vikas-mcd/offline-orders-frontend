@@ -31,7 +31,12 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
   const selectedOptions = isControlled ? value : internalSelected;
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const filteredOptions = options.filter((option) =>
+    option.text.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -59,6 +64,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
     if (!disabled) {
       setIsOpen((prev) => !prev);
       setFocusedIndex(-1);
+      setSearchQuery("");
     }
   };
 
@@ -82,7 +88,8 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
         if (!isOpen) {
           setIsOpen(true);
         } else if (focusedIndex >= 0) {
-          handleSelect(options[focusedIndex].value);
+          const option = filteredOptions[focusedIndex];
+          if (option) handleSelect(option.value);
         }
         break;
       case "Escape":
@@ -92,16 +99,25 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
         if (!isOpen) {
           setIsOpen(true);
         } else {
-          setFocusedIndex((prev) => (prev < options.length - 1 ? prev + 1 : 0));
+          setFocusedIndex((prev) =>
+            prev < filteredOptions.length - 1 ? prev + 1 : 0,
+          );
         }
         break;
       case "ArrowUp":
         if (isOpen) {
-          setFocusedIndex((prev) => (prev > 0 ? prev - 1 : options.length - 1));
+          setFocusedIndex((prev) =>
+            prev > 0 ? prev - 1 : filteredOptions.length - 1,
+          );
         }
         break;
     }
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFocusedIndex(filteredOptions.length ? 0 : -1);
+  }, [isOpen, searchQuery, filteredOptions.length]);
 
   return (
     <div className="w-full" ref={dropdownRef}>
@@ -211,12 +227,27 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
 
           {isOpen && (
             <div
-              className="absolute left-0 z-40 w-full overflow-y-auto bg-white rounded-lg shadow-sm top-full max-h-select dark:bg-gray-900"
+              className="absolute left-0 z-40 w-full overflow-y-auto bg-white rounded-lg shadow-sm top-full max-h-60 dark:bg-gray-900"
               onClick={(e) => e.stopPropagation()}
               role="listbox"
               aria-label={label}
             >
-              {options.map((option, index) => {
+              <div className="sticky top-0 z-10 bg-white p-2 border-b border-gray-200 dark:bg-gray-900 dark:border-gray-800">
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search..."
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-hidden transition focus:border-brand-300 focus:shadow-focus-ring dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-300"
+                  autoFocus
+                />
+              </div>
+
+              {filteredOptions.length === 0 ? (
+                <div className="p-3 text-sm text-gray-500 dark:text-gray-400">
+                  No results
+                </div>
+              ) : (
+                filteredOptions.map((option, index) => {
                 const isSelected = selectedOptions.includes(option.value);
                 const isFocused = index === focusedIndex;
 
@@ -237,7 +268,8 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
           )}
         </div>

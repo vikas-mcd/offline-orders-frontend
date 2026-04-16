@@ -11,10 +11,10 @@ import {
   UserIcon,
   ProfileIcon,
   SettingsIcon,
-  ScreenIcon,
-  ContentIcon,
-  PlaylistIcon,
-  MasterIcon
+  // ScreenIcon,
+  // ContentIcon,
+  // PlaylistIcon,
+  // MasterIcon
 } from "../icons";
 import { useSidebar } from "../context/SidebarContext";
 import useModulePermissions from "../hooks/useModulePermissions";
@@ -36,28 +36,28 @@ const navItems: NavItem[] = [
   {
     icon: <StoreIcon />,
     name: "Stores",
-    path: "/stores",
+    path: "/master/stores",
   },
-  {
-    icon: <ScreenIcon />,
-    name: "Screens",
-    path: "/screens",
-  },
-  {
-    icon: <ContentIcon />,
-    name: "Content",
-    path: "/content",
-  },
-  {
-    icon: <PlaylistIcon />,
-    name: "Playlists",
-    path: "/playlists",
-  },
-  {
-    icon: <TimeIcon />,
-    name: "Schedules",
-    path: "/schedules",
-  },
+  // {
+  //   icon: <ScreenIcon />,
+  //   name: "Screens",
+  //   path: "/screens",
+  // },
+  // {
+  //   icon: <ContentIcon />,
+  //   name: "Content",
+  //   path: "/content",
+  // },
+  // {
+  //   icon: <PlaylistIcon />,
+  //   name: "Playlists",
+  //   path: "/playlists",
+  // },
+  // {
+  //   icon: <TimeIcon />,
+  //   name: "Schedules",
+  //   path: "/schedules",
+  // },
   {
     icon: <UserIcon />,
     name: "Users & Modules",
@@ -67,21 +67,27 @@ const navItems: NavItem[] = [
     ],
   },
   {
+    icon: <TimeIcon />,
+    name: "Reports",
+    path: "/reports",
+  },
+  {
     icon: <UserIcon />,
     name: "Parsing & Syncing",
     subItems: [
       { name: "STLD Parsing", path: "/stld-parsing", pro: false },
       { name: "Reports Syncing", path: "/reports-syncing", pro: false },
+      { name: "Re-Parse STLD", path: "/re-parse-stld", pro: false },
+      { name: "Recalculate Reports", path: "/recalculate-reports", pro: false },
     ],
   },
-  {
-    icon: <MasterIcon />,
-    name: "Master",
-    subItems: [
-      { name: "Screen Orientation", path: "/screen-orientation", pro: false },
-      { name: "Size Specifications", path: "/size-specification", pro: false },
-    ],
-  },
+  // {
+  //   icon: <MasterIcon />,
+  //   name: "Master",
+  //   subItems: [
+  //     { name: "Stores", path: "/master/stores", pro: false },
+  //   ],
+  // },
 ];
 
 const othersItems: NavItem[] = [
@@ -178,6 +184,7 @@ const AppSidebar: React.FC = () => {
   const canViewPath = useCallback((path: string) => {
     const map: Record<string, boolean> = {
       "/stores": canViewStores,
+      "/master/stores": canViewStores,
       "/screens": canViewScreens,
       "/content": canViewContent,
       "/playlists": canViewPlaylists,

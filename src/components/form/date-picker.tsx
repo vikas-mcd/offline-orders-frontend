@@ -13,6 +13,10 @@ type PropsType = {
   defaultDate?: DateOption;
   label?: string;
   placeholder?: string;
+  dateFormat?: string;
+  displayFormat?: string;
+  minDate?: DateOption;
+  maxDate?: DateOption;
 };
 
 export default function DatePicker({
@@ -22,14 +26,22 @@ export default function DatePicker({
   label,
   defaultDate,
   placeholder,
+  dateFormat = "Y-m-d",
+  displayFormat,
+  minDate,
+  maxDate,
 }: PropsType) {
   useEffect(() => {
     const flatPickr = flatpickr(`#${id}`, {
       mode: mode || "single",
       static: true,
       monthSelectorType: "static",
-      dateFormat: "Y-m-d",
+      dateFormat,
+      altInput: Boolean(displayFormat),
+      altFormat: displayFormat,
       defaultDate,
+      minDate,
+      maxDate,
       onChange,
     });
 
@@ -38,7 +50,7 @@ export default function DatePicker({
         flatPickr.destroy();
       }
     };
-  }, [mode, onChange, id, defaultDate]);
+  }, [mode, onChange, id, defaultDate, dateFormat, displayFormat, minDate, maxDate]);
 
   return (
     <div>
