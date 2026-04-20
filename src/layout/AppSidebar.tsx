@@ -6,11 +6,12 @@ import {
   ChevronDownIcon,
   GridIcon,
   HorizontaLDots,
-  TimeIcon,
   StoreIcon,
   UserIcon,
   ProfileIcon,
   SettingsIcon,
+  SyncIcon,
+  ReportsIcon
   // ScreenIcon,
   // ContentIcon,
   // PlaylistIcon,
@@ -31,33 +32,33 @@ const navItems: NavItem[] = [
   {
     icon: <GridIcon />,
     name: "Dashboard",
-    path: "/",
+    subItems: [
+      { name: "Home", path: "/", pro: false },
+      { name: "Sales", path: "/graphs/top-10-overall-sales", pro: false },
+    ],
+  },
+  
+  {
+    icon: <ReportsIcon />,
+    name: "Reports",
+    path: "/reports",
+  },
+  {
+    icon: <SyncIcon />,
+    name: "Parsing & Syncing",
+    subItems: [
+      { name: "STLD Parsing", path: "/stld-parsing", pro: false },
+      { name: "SOS Parsing", path: "/sos-parsing", pro: false },
+      { name: "Reports Syncing", path: "/reports-syncing", pro: false },
+      { name: "Re-Parse STLD", path: "/re-parse-stld", pro: false },
+      { name: "Recalculate Reports", path: "/recalculate-reports", pro: false },
+    ],
   },
   {
     icon: <StoreIcon />,
     name: "Stores",
     path: "/master/stores",
   },
-  // {
-  //   icon: <ScreenIcon />,
-  //   name: "Screens",
-  //   path: "/screens",
-  // },
-  // {
-  //   icon: <ContentIcon />,
-  //   name: "Content",
-  //   path: "/content",
-  // },
-  // {
-  //   icon: <PlaylistIcon />,
-  //   name: "Playlists",
-  //   path: "/playlists",
-  // },
-  // {
-  //   icon: <TimeIcon />,
-  //   name: "Schedules",
-  //   path: "/schedules",
-  // },
   {
     icon: <UserIcon />,
     name: "Users & Modules",
@@ -66,28 +67,6 @@ const navItems: NavItem[] = [
       { name: "Modules", path: "/modules", pro: false },
     ],
   },
-  {
-    icon: <TimeIcon />,
-    name: "Reports",
-    path: "/reports",
-  },
-  {
-    icon: <UserIcon />,
-    name: "Parsing & Syncing",
-    subItems: [
-      { name: "STLD Parsing", path: "/stld-parsing", pro: false },
-      { name: "Reports Syncing", path: "/reports-syncing", pro: false },
-      { name: "Re-Parse STLD", path: "/re-parse-stld", pro: false },
-      { name: "Recalculate Reports", path: "/recalculate-reports", pro: false },
-    ],
-  },
-  // {
-  //   icon: <MasterIcon />,
-  //   name: "Master",
-  //   subItems: [
-  //     { name: "Stores", path: "/master/stores", pro: false },
-  //   ],
-  // },
 ];
 
 const othersItems: NavItem[] = [

@@ -10,7 +10,7 @@ import Avatars from "./pages/UiElements/Avatars";
 import Buttons from "./pages/UiElements/Buttons";
 import LineChart from "./pages/Charts/LineChart";
 import BarChart from "./pages/Charts/BarChart";
-import { STLDParsing, ReportsSyncing, ReParseSTLD, RecalculateReports } from "./pages/ParsingAndSyncing";
+import { STLDParsing, SOSParsing, ReportsSyncing, ReParseSTLD, RecalculateReports } from "./pages/ParsingAndSyncing";
 import Calendar from "./pages/Calendar";
 import BasicTables from "./pages/Tables/BasicTables";
 import FormElements from "./pages/Forms/FormElements";
@@ -24,6 +24,7 @@ import AccountSettings from "./pages/AccountSettings";
 import Reports from "./pages/Reports";
 import SalesRegister from "./pages/Reports/SalesRegister";
 import { MasterStores } from "./pages/Masters";
+import { Top10OverallSales } from "./pages/Dashboard/Graphs";
 
 export default function App() {
   return (
@@ -62,8 +63,10 @@ export default function App() {
             {/* Charts */}
             <Route path="/line-chart" element={<LineChart />} />
             <Route path="/bar-chart" element={<BarChart />} />
+            <Route path="/graphs/top-10-overall-sales" element={<Top10OverallSales />} />
             {/* Parsing and Syncing */}
             <Route path="/stld-parsing" element={<STLDParsing />} />
+            <Route path="/sos-parsing" element={<SOSParsing />} />
             <Route path="/reports-syncing" element={<ReportsSyncing />} />
             <Route path="/re-parse-stld" element={<ReParseSTLD />} />
             <Route path="/recalculate-reports" element={<RecalculateReports />} />

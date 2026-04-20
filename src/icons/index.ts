@@ -62,6 +62,8 @@ import { ReactComponent as ScreenIcon } from "./screen.svg?react";
 import { ReactComponent as ContentIcon } from "./content.svg?react";
 import { ReactComponent as PlaylistIcon } from "./playlist.svg?react";
 import { ReactComponent as MasterIcon } from "./master.svg?react";
+import { ReactComponent as SyncIcon } from "./sync.svg?react";
+import { ReactComponent as ReportsIcon } from "./reports.svg?react";
 export {
   ErrorHexaIcon,
   AlertHexaIcon,
@@ -126,5 +128,7 @@ export {
   ScreenIcon,
   ContentIcon,
   PlaylistIcon,
-  MasterIcon
+  MasterIcon,
+  SyncIcon,
+  ReportsIcon
 };

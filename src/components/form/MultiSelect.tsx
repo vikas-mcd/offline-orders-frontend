@@ -34,9 +34,13 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const filteredOptions = options.filter((option) =>
-    option.text.toLowerCase().includes(searchQuery.trim().toLowerCase()),
-  );
+  const filteredOptions = options.filter((option) => {
+    if (selectedOptions.includes(option.value)) {
+      return false;
+    }
+
+    return option.text.toLowerCase().includes(searchQuery.trim().toLowerCase());
+  });
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

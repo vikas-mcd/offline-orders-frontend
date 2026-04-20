@@ -21,7 +21,7 @@ const ComponentCard: React.FC<ComponentCardProps> = ({
       <div className="px-6 py-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[24px] text-base font-medium text-gray-800 dark:text-white/90">
+            <p className="text-[14px] text-base font-medium text-gray-800 dark:text-white/90">
               {title}
             </p>
             {desc && (
