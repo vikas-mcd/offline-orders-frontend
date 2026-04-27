@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 // Assume these icons are imported from an icon library
 import {
   ChevronDownIcon,
+  DocsIcon,
   GridIcon,
   HorizontaLDots,
   StoreIcon,
@@ -38,6 +39,13 @@ const navItems: NavItem[] = [
     ],
   },
   
+  {
+    icon: <DocsIcon />,
+    name: "Planning & Estimates",
+    subItems: [
+      { name: "Planned GCs and Sales", path: "/planning-estimates/planned-gcs-sales", pro: false },
+    ],
+  },
   {
     icon: <ReportsIcon />,
     name: "Reports",
@@ -92,6 +100,7 @@ const AppSidebar: React.FC = () => {
   const { canView: canViewSchedules } = useModulePermissions("schedules");
   const { canView: canViewUsers } = useModulePermissions("users");
   const { canView: canViewModules } = useModulePermissions(["modules", "module"]);
+  const { canView: canViewPlannedSales } = useModulePermissions(["plannedsales", "planned_sales", "plannedgcssales"]);
   const { canView: canViewScreenOrientation } = useModulePermissions(["screenorientation", "screenorientations"]);
   const { canView: canViewSizeSpecification } = useModulePermissions(["sizespecification", "sizespecifications"]);
   const canViewModulesMenu = canViewModules || canViewUsers;
@@ -170,6 +179,7 @@ const AppSidebar: React.FC = () => {
       "/schedules": canViewSchedules,
       "/users": canViewUsers,
       "/modules": canViewModulesMenu,
+      "/planning-estimates/planned-gcs-sales": canViewPlannedSales,
       "/screen-orientation": canViewScreenOrientation,
       "/size-specification": canViewSizeSpecification,
     };
@@ -179,7 +189,7 @@ const AppSidebar: React.FC = () => {
     }
 
     return true;
-  }, [canViewContent, canViewModulesMenu, canViewPlaylists, canViewSchedules, canViewScreenOrientation, canViewScreens, canViewSizeSpecification, canViewStores, canViewUsers]);
+  }, [canViewContent, canViewModulesMenu, canViewPlannedSales, canViewPlaylists, canViewSchedules, canViewScreenOrientation, canViewScreens, canViewSizeSpecification, canViewStores, canViewUsers]);
 
   const filteredNavItems = navItems
     .map((item) => {

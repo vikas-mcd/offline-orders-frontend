@@ -23,6 +23,15 @@ import Users from "./pages/Users";
 import AccountSettings from "./pages/AccountSettings";
 import Reports from "./pages/Reports";
 import SalesRegister from "./pages/Reports/SalesRegister";
+import SOSReports from "./pages/Reports/SOSReports";
+import SOSReportsResult from "./pages/Reports/SOSReports/Result";
+import MTDCompReport from "./pages/Reports/MTDCompReport";
+import MTDCompReportResult from "./pages/Reports/MTDCompReport/Result";
+import MTDCompReportNew from "./pages/Reports/MTDCompReportNew";
+import MTDCompReportNewResult from "./pages/Reports/MTDCompReportNew/Result";
+import SPODCompReport from "./pages/Reports/SPODCompReport";
+import SPODCompReportResult from "./pages/Reports/SPODCompReport/Result";
+import { PlannedGCsAndSalesForm, PlannedGCsAndSalesList } from "./pages/PlanningAndEstimates";
 import { MasterStores } from "./pages/Masters";
 import { Top10OverallSales } from "./pages/Dashboard/Graphs";
 
@@ -36,6 +45,10 @@ export default function App() {
           <Route path="/signin" element={<SignIn />} />
           {/* Dashboard Layout */}
           <Route element={<ProtectedRoute />}>
+          <Route path="/reports/sos-reports/result" element={<SOSReportsResult />} />
+          <Route path="/reports/mtd-comp-report/result" element={<MTDCompReportResult />} />
+          <Route path="/reports/mtd-comp-report-new/result" element={<MTDCompReportNewResult />} />
+          <Route path="/reports/spod-comp-report/result" element={<SPODCompReportResult />} />
           <Route element={<AppLayout />}>
             {/* Home Route - Shows Home if logged in, SignIn otherwise */}
             <Route path="/" element={<Home />} />
@@ -74,6 +87,15 @@ export default function App() {
             {/* Reports */}
             <Route path="/reports" element={<Reports />} />
             <Route path="/reports/sales-register" element={<SalesRegister />} />
+            <Route path="/reports/sos-reports" element={<SOSReports />} />
+            <Route path="/reports/mtd-comp-report" element={<MTDCompReport />} />
+            <Route path="/reports/mtd-comp-report-new" element={<MTDCompReportNew />} />
+            <Route path="/reports/spod-comp-report" element={<SPODCompReport />} />
+
+            {/* Planning & Estimates */}
+            <Route path="/planning-estimates/planned-gcs-sales" element={<PlannedGCsAndSalesList />} />
+            <Route path="/planning-estimates/planned-gcs-sales/add" element={<PlannedGCsAndSalesForm />} />
+            <Route path="/planning-estimates/planned-gcs-sales/edit/:plannedSalesId" element={<PlannedGCsAndSalesForm />} />
 
             {/* Master */}
             <Route path="/master/stores" element={<MasterStores />} />
