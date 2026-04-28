@@ -115,7 +115,6 @@ const MTDCompReportNew: React.FC = () => {
   const [selectedOmUserId, setSelectedOmUserId] = useState("");
   const [selectedOcUserId, setSelectedOcUserId] = useState("");
   const [selectedStoreCodes, setSelectedStoreCodes] = useState<string[]>([]);
-  const [lessDiscountAndPackagingChargesAdjustment, setLessDiscountAndPackagingChargesAdjustment] = useState(false);
   const [removeZeroSales, setRemoveZeroSales] = useState(false);
 
   const [oms, setOms] = useState<MasterUserOption[]>([]);
@@ -381,7 +380,7 @@ const MTDCompReportNew: React.FC = () => {
         om_user_id: selectedOmUserId,
         ...(selectedOcUserId ? { oc_user_id: selectedOcUserId } : {}),
         store_ids: selectedStoreCodes,
-        less_discount_and_packaging_charges_adjustment: lessDiscountAndPackagingChargesAdjustment,
+        less_discount_and_packaging_charges_adjustment: false,
         remove_zero_sales: removeZeroSales,
       };
 

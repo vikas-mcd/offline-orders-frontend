@@ -118,7 +118,6 @@ const SPODCompReport: React.FC = () => {
   const [selectedOcUserId, setSelectedOcUserId] = useState("");
   const [selectedStoreCodes, setSelectedStoreCodes] = useState<string[]>([]);
   const [reportType, setReportType] = useState<ReportTypeOption>("in_store");
-  const [lessDiscountAndPackagingChargesAdjustment, setLessDiscountAndPackagingChargesAdjustment] = useState(false);
   const [removeZeroSales, setRemoveZeroSales] = useState(false);
 
   const [oms, setOms] = useState<MasterUserOption[]>([]);
@@ -392,7 +391,7 @@ const SPODCompReport: React.FC = () => {
         ...(selectedOcUserId ? { oc_user_id: selectedOcUserId } : {}),
         store_ids: selectedStoreCodes,
         report_type: reportType,
-        less_discount_and_packaging_charges_adjustment: lessDiscountAndPackagingChargesAdjustment,
+        less_discount_and_packaging_charges_adjustment: false,
         remove_zero_sales: removeZeroSales,
       };
 
