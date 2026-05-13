@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import PageMeta from "../../../components/common/PageMeta";
+import ReportGenerationState from "../../../components/common/ReportGenerationState.tsx";
 import Button from "../../../components/ui/button/Button";
 
 type SOSRow = Record<string, string | number | boolean | null>;
@@ -234,9 +235,7 @@ const SOSReportsResult: React.FC = () => {
         </div>
 
         {!reportData ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900/40 dark:bg-red-500/10">
-            No report data found. Please generate the report again.
-          </div>
+          <ReportGenerationState />
         ) : (
           <>
             <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

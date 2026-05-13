@@ -10,7 +10,14 @@ import Avatars from "./pages/UiElements/Avatars";
 import Buttons from "./pages/UiElements/Buttons";
 import LineChart from "./pages/Charts/LineChart";
 import BarChart from "./pages/Charts/BarChart";
-import { STLDParsing, SOSParsing, ReportsSyncing, ReParseSTLD, RecalculateReports } from "./pages/ParsingAndSyncing";
+import {
+  STLDParsing,
+  SOSParsing,
+  SalesRegisterCalculation,
+  ProductMixCalculation,
+  ReParseSTLD,
+  RecalculateReports,
+} from "./pages/ParsingAndSyncing";
 import Calendar from "./pages/Calendar";
 import BasicTables from "./pages/Tables/BasicTables";
 import FormElements from "./pages/Forms/FormElements";
@@ -31,6 +38,7 @@ import MTDCompReportNew from "./pages/Reports/MTDCompReportNew";
 import MTDCompReportNewResult from "./pages/Reports/MTDCompReportNew/Result";
 import SPODCompReport from "./pages/Reports/SPODCompReport";
 import SPODCompReportResult from "./pages/Reports/SPODCompReport/Result";
+import SalesProductMixGMLite from "./pages/Reports/SalesProductMixGMLite";
 import { PlannedGCsAndSalesForm, PlannedGCsAndSalesList } from "./pages/PlanningAndEstimates";
 import { MasterStores } from "./pages/Masters";
 import { Top10OverallSales } from "./pages/Dashboard/Graphs";
@@ -80,7 +88,8 @@ export default function App() {
             {/* Parsing and Syncing */}
             <Route path="/stld-parsing" element={<STLDParsing />} />
             <Route path="/sos-parsing" element={<SOSParsing />} />
-            <Route path="/reports-syncing" element={<ReportsSyncing />} />
+            <Route path="/sales-register-calculation" element={<SalesRegisterCalculation />} />
+            <Route path="/product-mix-calculation" element={<ProductMixCalculation />} />
             <Route path="/re-parse-stld" element={<ReParseSTLD />} />
             <Route path="/recalculate-reports" element={<RecalculateReports />} />
 
@@ -91,6 +100,7 @@ export default function App() {
             <Route path="/reports/mtd-comp-report" element={<MTDCompReport />} />
             <Route path="/reports/mtd-comp-report-new" element={<MTDCompReportNew />} />
             <Route path="/reports/spod-comp-report" element={<SPODCompReport />} />
+            <Route path="/reports/sales-product-mix-gmlite" element={<SalesProductMixGMLite />} />
 
             {/* Planning & Estimates */}
             <Route path="/planning-estimates/planned-gcs-sales" element={<PlannedGCsAndSalesList />} />

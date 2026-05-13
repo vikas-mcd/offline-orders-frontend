@@ -57,7 +57,8 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "STLD Parsing", path: "/stld-parsing", pro: false },
       { name: "SOS Parsing", path: "/sos-parsing", pro: false },
-      { name: "Reports Syncing", path: "/reports-syncing", pro: false },
+      { name: "Sales Register Calculation", path: "/sales-register-calculation", pro: false },
+      { name: "Product Mix Calculation", path: "/product-mix-calculation", pro: false },
       { name: "Re-Parse STLD", path: "/re-parse-stld", pro: false },
       { name: "Recalculate Reports", path: "/recalculate-reports", pro: false },
     ],

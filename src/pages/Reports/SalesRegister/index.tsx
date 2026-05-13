@@ -21,6 +21,7 @@ type RegionRow = {
 };
 
 const ALL_STORES_OPTION_VALUE = "__all_stores__";
+const ALL_REGIONS_OPTION_VALUE = "__all_regions__";
 
 const getArrayPayload = (payload: unknown): unknown[] => {
   if (Array.isArray(payload)) return payload;
@@ -56,23 +57,14 @@ const toStoreRows = (payload: unknown): StoreRow[] => {
       const r = row as Record<string, unknown>;
 
       const storeCode =
-        r.store_code ?? r.storeCode ?? r.code ?? r.store_id ?? r.storeId ?? r.id;
+        r.store_code;
       const locationName =
-        r.location_name ?? r.locationName ?? r.store_name ?? r.storeName ?? r.name;
-      const region = r.region ?? r.region_name ?? r.regionName ?? r.state_name ?? r.stateName;
-      const regionIdRaw = r.region_id ?? r.regionId ?? r.state_id ?? r.stateId;
-
+        r.comp_name;
       if (!storeCode || !locationName) return null;
-
-      const regionId = regionIdRaw === undefined || regionIdRaw === null
-        ? null
-        : Number(regionIdRaw);
 
       return {
         store_code: String(storeCode),
         location_name: String(locationName),
-        region: region === undefined || region === null ? null : String(region),
-        region_id: Number.isNaN(regionId) ? null : regionId,
       };
     })
     .filter((x): x is StoreRow => x !== null);
@@ -86,18 +78,15 @@ const toRegionRows = (payload: unknown): RegionRow[] => {
       if (!row || typeof row !== "object") return null;
       const r = row as Record<string, unknown>;
 
-      const regionIdRaw = r.region_id ?? r.regionId ?? r.id;
-      const regionNameRaw = r.region_name ?? r.regionName ?? r.name;
+      const regionIdRaw = r.region_id
+      const regionNameRaw = r.region_name;
 
-      if (regionIdRaw === undefined || regionNameRaw === undefined || regionNameRaw === null) {
+      if (regionIdRaw === undefined || regionNameRaw === undefined) {
         return null;
       }
 
-      const regionId = Number(regionIdRaw);
-      if (Number.isNaN(regionId)) return null;
-
       return {
-        region_id: regionId,
+        region_id: regionIdRaw,
         region_name: String(regionNameRaw),
       };
     })
@@ -134,7 +123,7 @@ const SalesRegister: React.FC = () => {
   const [storesError, setStoresError] = useState<string | null>(null);
   const [regions, setRegions] = useState<RegionRow[]>([]);
   const [regionsError, setRegionsError] = useState<string | null>(null);
-  const [selectedRegion, setSelectedRegion] = useState<string>("");
+  const [selectedRegion, setSelectedRegion] = useState<string>(ALL_REGIONS_OPTION_VALUE);
   const [selectedStoreCodes, setSelectedStoreCodes] = useState<string[]>([]);
   const [combineData, setCombineData] = useState(false);
 
@@ -181,11 +170,13 @@ const SalesRegister: React.FC = () => {
       try {
         setStoresError(null);
 
-        const selectedRegionId = selectedRegion ? Number(selectedRegion) : null;
+        const selectedRegionId =
+          selectedRegion && selectedRegion !== ALL_REGIONS_OPTION_VALUE
+            ? selectedRegion
+            : null;
         const response = await api.get("/master/stores", {
           params:
-            selectedRegionId !== null && !Number.isNaN(selectedRegionId)
-              ? { state_id: selectedRegionId }
+            selectedRegionId !== null ? { state_id: selectedRegionId }
               : undefined,
         });
 
@@ -197,7 +188,7 @@ const SalesRegister: React.FC = () => {
           setStoresError("No stores available");
         }
       } catch {
-        if (selectedRegion) {
+        if (selectedRegion && selectedRegion !== ALL_REGIONS_OPTION_VALUE) {
           if (!isMounted) return;
           setStores([]);
           setStoresError("Failed to load stores");
@@ -247,10 +238,13 @@ const SalesRegister: React.FC = () => {
 
   const regionOptions = useMemo(
     () =>
-      regions
-        .slice()
-        .sort((a, b) => a.region_name.localeCompare(b.region_name))
-        .map((region) => ({ value: String(region.region_id), label: region.region_name })),
+      [
+        { value: ALL_REGIONS_OPTION_VALUE, label: "All Regions" },
+        ...regions
+          .slice()
+          .sort((a, b) => a.region_name.localeCompare(b.region_name))
+          .map((region) => ({ value: String(region.region_id), label: region.region_name })),
+      ],
     [regions],
   );
 
@@ -263,7 +257,7 @@ const SalesRegister: React.FC = () => {
   }, [regions]);
 
   const visibleStores = useMemo(() => {
-    if (!selectedRegion) return stores;
+    if (!selectedRegion || selectedRegion === ALL_REGIONS_OPTION_VALUE) return stores;
 
     const selectedRegionId = Number(selectedRegion);
     if (Number.isNaN(selectedRegionId)) return stores;
@@ -417,7 +411,7 @@ const SalesRegister: React.FC = () => {
               options={regionOptions}
               defaultValue={selectedRegion}
               onChange={setSelectedRegion}
-              placeholder={regionsError ? regionsError : regionOptions.length ? "All regions" : "No regions"}
+              placeholder={regionsError ? regionsError : regionOptions.length ? "Select region" : "No regions"}
               className="dark:bg-gray-900"
             />
           </div>

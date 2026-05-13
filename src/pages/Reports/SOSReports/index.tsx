@@ -217,7 +217,7 @@ const SOSReports: React.FC = () => {
         report_type: reportType,
         span: Number(span),
         sw_ratio: swRatio,
-        omwise: omWise,
+        omwise: swRatio ? false : omWise,
       };
 
       const response = await api.post("/reports/sos", payload);
