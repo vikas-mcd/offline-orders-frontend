@@ -52,6 +52,11 @@ const navItems: NavItem[] = [
     path: "/reports",
   },
   {
+    icon: <DocsIcon />,
+    name: "Custom Reports",
+    path: "/custom-reports",
+  },
+  {
     icon: <SyncIcon />,
     name: "Parsing & Syncing",
     subItems: [

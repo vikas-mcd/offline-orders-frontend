@@ -2,6 +2,8 @@ type AuthUser = {
   id?: number | string;
   name?: string;
   email?: string;
+  role?: UserRole;
+  userType?: string;
   token?: string;
   accessToken?: string;
   user_details?: {
@@ -11,6 +13,8 @@ type AuthUser = {
   };
   [key: string]: unknown;
 };
+
+export type UserRole = "restaurant" | "dc";
 
 const AUTH_USER_KEY = "user";
 const AUTH_TOKEN_KEY = "token";
@@ -30,6 +34,11 @@ export const getStoredUser = () => {
   return safeParse(raw);
 };
 
+export const getStoredUserRole = (): UserRole | null => {
+  const role = getStoredUser()?.role;
+  return role === "restaurant" || role === "dc" ? role : null;
+};
+
 export const getStoredToken = () => {
   const user = getStoredUser();
   return (
@@ -46,6 +55,12 @@ export const isUserLoggedIn = () => {
   const user = getStoredUser();
   return Boolean(token && user);
 };
+
+export const getHomeRouteForRole = (role: UserRole) =>
+  role === "dc" ? "/dc/home" : "/home";
+
+export const getLoginRouteForRole = (role: UserRole) =>
+  role === "dc" ? "/dc" : "/";
 
 export const setAuthSession = ({
   token,

@@ -1,14 +1,19 @@
 import { useMemo, useState } from "react";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
-import { Link, useNavigate } from "react-router";
-import { clearAuthSession, getStoredUser } from "../../lib/authSession";
+import { Link } from "react-router";
+import { clearAuthSession, getLoginRouteForRole, getStoredUser, type UserRole } from "../../lib/authSession";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-  const navigate = useNavigate();
 
   const currentUser = useMemo(() => getStoredUser(), []);
+  const loginPath = useMemo(() => {
+    const role = currentUser?.role === "dc" || currentUser?.role === "restaurant"
+      ? currentUser.role as UserRole
+      : "restaurant";
+    return getLoginRouteForRole(role);
+  }, [currentUser]);
 
   const displayName = useMemo(() => {
     const firstName = currentUser?.user_details?.firstname;
@@ -26,7 +31,7 @@ export default function UserDropdown() {
     event.preventDefault();
     clearAuthSession();
     closeDropdown();
-    navigate("/signin", { replace: true });
+    window.location.replace(loginPath);
   };
 
   function toggleDropdown() {

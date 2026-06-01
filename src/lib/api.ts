@@ -44,12 +44,19 @@ api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     const statusCode = error.response?.status;
+    const requestUrl = error.config?.url ?? "";
+    const isLoginRequest = /(auth\/store\/(login|user\/storelist)|dc\/login)$/.test(requestUrl);
+
     if (statusCode === 401) {
       clearAuthSession();
 
-      const currentPath = window.location.pathname;
-      if (currentPath !== "/signin") {
-        window.location.replace("/signin");
+      if (!isLoginRequest) {
+        const currentPath = window.location.pathname;
+        const nextPath = currentPath.startsWith("/dc") ? "/dc" : "/";
+
+        if (currentPath !== nextPath) {
+          window.location.replace(nextPath);
+        }
       }
     }
 
