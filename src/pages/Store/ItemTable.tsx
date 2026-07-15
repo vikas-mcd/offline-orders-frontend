@@ -15,6 +15,12 @@ type CategoryItem = {
 
 type QuantityState = Record<string, string>;
 
+const unrestrictedQuantityCategories = new Set(["BUNS", "FRESH PRODUCE", "TOMATOES"]);
+
+const usesUnrestrictedQuantityInput = (category: string, group: "normal" | "mnr") => (
+  group === "mnr" || unrestrictedQuantityCategories.has(category.trim().toUpperCase())
+);
+
 const normalizeItemRows = (payload: unknown, fallbackCategory: string): CategoryItem[] => {
   const response = payload && typeof payload === "object"
     ? (payload as Record<string, unknown>)
@@ -91,7 +97,19 @@ const clampQuantity = (value: string, maxValue: number) => {
   return String(Math.min(numericValue, Math.max(maxValue, 0)));
 };
 
+const sanitizeNonNegativeInteger = (value: string) => {
+  const sanitizedValue = value.replace(/\D/g, "");
+  const numericValue = Number(sanitizedValue || "0");
+
+  if (!Number.isFinite(numericValue) || numericValue < 0) {
+    return "0";
+  }
+
+  return String(numericValue);
+};
+
 export default function ItemTable({
+  group,
   category,
   vendorId,
   orderDate,
@@ -99,18 +117,15 @@ export default function ItemTable({
   quantities,
   onItemsLoaded,
   onQuantityChange,
-  submitting,
-  onSubmit,
 }: {
+  group: "normal" | "mnr";
   category: string;
   vendorId: number;
   orderDate: string;
   deliveryDate: string;
   quantities: QuantityState;
-  onItemsLoaded: (category: string, vendorId: number, items: CategoryItem[]) => void;
-  onQuantityChange: (category: string, vendorId: number, itemId: string, value: string) => void;
-  submitting: boolean;
-  onSubmit: () => Promise<void>;
+  onItemsLoaded: (group: "normal" | "mnr", category: string, vendorId: number, items: CategoryItem[]) => void;
+  onQuantityChange: (group: "normal" | "mnr", category: string, vendorId: number, itemId: string, value: string) => void;
 }) {
   const [items, setItems] = useState<CategoryItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
@@ -123,7 +138,7 @@ export default function ItemTable({
       setItems([]);
       setLoadingItems(true);
       setItemsError(null);
-      onItemsLoaded(category, vendorId, []);
+      onItemsLoaded(group, category, vendorId, []);
 
       try {
         const response = await api.post("/store/category/items", {
@@ -139,7 +154,7 @@ export default function ItemTable({
 
         const nextItems = normalizeItemRows(response.data, category);
         setItems(nextItems);
-        onItemsLoaded(category, vendorId, nextItems);
+        onItemsLoaded(group, category, vendorId, nextItems);
 
         if (!nextItems.length) {
           setItemsError("No items found for the selected category.");
@@ -147,7 +162,7 @@ export default function ItemTable({
       } catch (error) {
         if (!cancelled) {
           setItems([]);
-          onItemsLoaded(category, vendorId, []);
+          onItemsLoaded(group, category, vendorId, []);
           setItemsError("Unable to load items for the selected category.");
         }
       } finally {
@@ -162,10 +177,14 @@ export default function ItemTable({
     return () => {
       cancelled = true;
     };
-  }, [category, deliveryDate, onItemsLoaded, orderDate, vendorId]);
+  }, [category, deliveryDate, group, onItemsLoaded, orderDate, vendorId]);
 
   const handleQuantityChange = (itemId: string, value: string, maxValue: number) => {
-    onQuantityChange(category, vendorId, itemId, clampQuantity(value, maxValue));
+    onQuantityChange(group, category, vendorId, itemId, clampQuantity(value, maxValue));
+  };
+
+  const handleUnrestrictedQuantityChange = (itemId: string, value: string) => {
+    onQuantityChange(group, category, vendorId, itemId, sanitizeNonNegativeInteger(value));
   };
 
   return (
@@ -217,7 +236,10 @@ export default function ItemTable({
           </thead>
           <tbody>
             {items.length ? items.map((item, index) => {
-              const defaultValue = String(clampQuantity(String(item.currentOrderValue), item.maxAllowedQty));
+              const isUnrestrictedCategory = usesUnrestrictedQuantityInput(item.category, group);
+              const defaultValue = isUnrestrictedCategory
+                ? sanitizeNonNegativeInteger(String(item.currentOrderValue))
+                : String(clampQuantity(String(item.currentOrderValue), item.maxAllowedQty));
               const rowValue = quantities[item.id] ?? defaultValue;
               const maxAllowedValue = Math.max(item.maxAllowedQty, 0);
 
@@ -230,15 +252,26 @@ export default function ItemTable({
                   <td className="border-r border-gray-200 px-3 py-2.5 text-sm text-gray-700">{item.description}</td>
                   {/* <td className="border-r border-gray-200 px-3 py-2.5 text-sm text-gray-700">{item.previousAvgOrderValue}</td> */}
                   <td className="border-r border-gray-200 px-3 py-2.5">
-                    <select
-                      className="h-9 w-20 rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-800 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10"
-                      value={rowValue}
-                      onChange={(event) => handleQuantityChange(item.id, event.target.value, item.maxAllowedQty)}
-                    >
-                      {Array.from({ length: maxAllowedValue + 1 }, (_, optionIndex) => (
-                        <option key={optionIndex} value={String(optionIndex)}>{optionIndex}</option>
-                      ))}
-                    </select>
+                    {isUnrestrictedCategory ? (
+                      <input
+                        className="h-9 w-20 rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-800 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        type="text"
+                        value={rowValue}
+                        onChange={(event) => handleUnrestrictedQuantityChange(item.id, event.target.value)}
+                      />
+                    ) : (
+                      <select
+                        className="h-9 w-20 rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-800 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10"
+                        value={rowValue}
+                        onChange={(event) => handleQuantityChange(item.id, event.target.value, item.maxAllowedQty)}
+                      >
+                        {Array.from({ length: maxAllowedValue + 1 }, (_, optionIndex) => (
+                          <option key={optionIndex} value={String(optionIndex)}>{optionIndex}</option>
+                        ))}
+                      </select>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-sm font-medium text-gray-700">{item.packunit}</td>
                 </tr>
@@ -254,16 +287,6 @@ export default function ItemTable({
         </table>
       </div>
 
-      <div className="mt-4 flex justify-end">
-        <button
-          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-600"
-          onClick={onSubmit}
-          disabled={loadingItems || submitting || !items.length}
-          type="button"
-        >
-          {submitting ? "Submitting..." : "Submit"}
-        </button>
-      </div>
     </div>
   );
 }

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 // import * as XLSX from "xlsx";
 import PageMeta from "../../components/common/PageMeta";
 import DeleteConfirmModal from "../../components/common/DeleteConfirmModal";
@@ -24,6 +27,8 @@ type CategoryQuantitiesState = Record<string, Record<string, string>>;
 
 type CategoryOption = {
   category: string;
+  group: "normal" | "mnr";
+  canAddItems: boolean;
   vendorId: number;
   orderToVendor: number;
   supplier: number;
@@ -65,6 +70,12 @@ type SubmissionResult = {
   title: string;
   message: string;
 };
+
+const unrestrictedQuantityCategories = new Set(["BUNS", "FRESH PRODUCE", "TOMATOES"]);
+
+const usesUnrestrictedQuantityInput = (category: string) => (
+  unrestrictedQuantityCategories.has(category.trim().toUpperCase())
+);
 
 const formatDate = (date: Date) => {
   const day = String(date.getDate()).padStart(2, "0");
@@ -192,6 +203,17 @@ const clampQuantity = (value: string, maxValue: number) => {
   return String(Math.min(numericValue, Math.max(maxValue, 0)));
 };
 
+const sanitizeNonNegativeInteger = (value: string) => {
+  const sanitizedValue = value.replace(/\D/g, "");
+  const numericValue = Number(sanitizedValue || "0");
+
+  if (!Number.isFinite(numericValue) || numericValue < 0) {
+    return "0";
+  }
+
+  return String(numericValue);
+};
+
 const clampEditableOrderQuantity = (value: string, maxValue: number) => {
   const normalizedValue = value.trim();
   const integerPortion = normalizedValue.split(/[^\d]/)[0] ?? "";
@@ -270,7 +292,7 @@ const resolveSubmitError = (error: unknown) => {
   return "Unable to submit store order.";
 };
 
-const normalizeCategories = (payload: unknown): CategoryOption[] => {
+const normalizeCategoryRows = (payload: unknown, group: CategoryOption["group"]): CategoryOption[] => {
   const response = payload && typeof payload === "object"
     ? (payload as Record<string, unknown>)
     : {};
@@ -281,13 +303,13 @@ const normalizeCategories = (payload: unknown): CategoryOption[] => {
       ? response.categories
       : Array.isArray(response.items)
         ? response.items
-      : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).categories)
-        ? ((response.data as Record<string, unknown>).categories as unknown[])
-        : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).items)
-          ? ((response.data as Record<string, unknown>).items as unknown[])
-          : Array.isArray(response.data)
-            ? response.data
-            : [];
+        : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).categories)
+          ? ((response.data as Record<string, unknown>).categories as unknown[])
+          : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).items)
+            ? ((response.data as Record<string, unknown>).items as unknown[])
+            : Array.isArray(response.data)
+              ? response.data
+              : [];
 
   const seen = new Set<string>();
 
@@ -312,7 +334,7 @@ const normalizeCategories = (payload: unknown): CategoryOption[] => {
         return null;
       }
 
-      const key = `${categoryName}-${vendorId}`;
+      const key = `${group}-${categoryName}-${vendorId}`;
       if (seen.has(key)) {
         return null;
       }
@@ -320,6 +342,8 @@ const normalizeCategories = (payload: unknown): CategoryOption[] => {
       seen.add(key);
       return {
         category: categoryName,
+        group,
+        canAddItems: Boolean(category.can_add_items ?? category.canAddItems ?? true),
         vendorId,
         orderToVendor: toNumber(category.OrderToVender ?? category.orderToVendor),
         supplier: toNumber(category.Supplier ?? category.supplier),
@@ -330,6 +354,39 @@ const normalizeCategories = (payload: unknown): CategoryOption[] => {
       };
     })
     .filter((item): item is CategoryOption => Boolean(item));
+};
+
+const normalizeCategories = (payload: unknown): CategoryOption[] => {
+  const response = payload && typeof payload === "object"
+    ? (payload as Record<string, unknown>)
+    : {};
+
+  const normalSource = Array.isArray(response.normal_categories)
+    ? response.normal_categories
+    : Array.isArray(response.categories)
+      ? response.categories
+      : Array.isArray(response.items)
+        ? response.items
+        : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).normal_categories)
+          ? ((response.data as Record<string, unknown>).normal_categories as unknown[])
+          : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).categories)
+            ? ((response.data as Record<string, unknown>).categories as unknown[])
+            : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).items)
+              ? ((response.data as Record<string, unknown>).items as unknown[])
+              : Array.isArray(response.data)
+                ? response.data
+                : [];
+
+  const mnrSource = Array.isArray(response.mnr_categories)
+    ? response.mnr_categories
+    : response.data && typeof response.data === "object" && Array.isArray((response.data as Record<string, unknown>).mnr_categories)
+      ? ((response.data as Record<string, unknown>).mnr_categories as unknown[])
+      : [];
+
+  return [
+    ...normalizeCategoryRows(normalSource, "normal"),
+    ...normalizeCategoryRows(mnrSource, "mnr"),
+  ];
 };
 
 const normalizeOrderItems = (payload: unknown): StoreOrderItem[] => {
@@ -431,22 +488,26 @@ const resolveCategoryError = (error: unknown) => {
   return "Unable to load categories.";
 };
 
-const getCategoryKey = (category: string, vendorId: number) => `${category}::${vendorId}`;
+const getCategoryKey = (group: CategoryOption["group"], category: string, vendorId: number) => `${group}::${category}::${vendorId}`;
 
 export default function StoreHomePage() {
+  const navigate = useNavigate();
   const user = getStoredUser();
   const [orderDate, setOrderDate] = useState("");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<CategoryOption | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<StoreOrder | null>(null);
+  const [visitedCategoryKeys, setVisitedCategoryKeys] = useState<Record<string, boolean>>({});
   const [categoryQuantities, setCategoryQuantities] = useState<CategoryQuantitiesState>({});
   const [loadingCategories, setLoadingCategories] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [deletingOrder, setDeletingOrder] = useState(false);
   const [updatingOrderItems, setUpdatingOrderItems] = useState(false);
+  const [downloadingOrderPdf, setDownloadingOrderPdf] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [categoriesReloadToken, setCategoriesReloadToken] = useState(0);
   const [editedOrderItems, setEditedOrderItems] = useState<Record<number, string>>({});
   const [sheetMessage, setSheetMessage] = useState<string | null>(null);
@@ -482,6 +543,7 @@ export default function StoreHomePage() {
     setOrderDate("");
     setCategories([]);
     setOrders([]);
+    setVisitedCategoryKeys({});
     setCategoryQuantities({});
     setSelectedCategory(null);
     setSelectedOrder(null);
@@ -502,13 +564,15 @@ export default function StoreHomePage() {
     });
   };
 
-  const syncCategoryItems = useCallback((category: string, vendorId: number, items: CategoryItem[]) => {
-    const categoryKey = getCategoryKey(category, vendorId);
+  const syncCategoryItems = useCallback((group: CategoryOption["group"], category: string, vendorId: number, items: CategoryItem[]) => {
+    const categoryKey = getCategoryKey(group, category, vendorId);
 
     setCategoryQuantities((current) => {
       const existing = current[categoryKey] ?? {};
       const nextEntries = items.reduce<Record<string, string>>((accumulator, item) => {
-        accumulator[item.id] = clampQuantity(existing[item.id] ?? String(item.currentOrderValue), item.maxAllowedQty);
+        accumulator[item.id] = usesUnrestrictedQuantityInput(item.category)
+          ? sanitizeNonNegativeInteger(existing[item.id] ?? String(item.currentOrderValue))
+          : clampQuantity(existing[item.id] ?? String(item.currentOrderValue), item.maxAllowedQty);
         return accumulator;
       }, {});
 
@@ -519,8 +583,8 @@ export default function StoreHomePage() {
     });
   }, []);
 
-  const updateCategoryQuantity = useCallback((category: string, vendorId: number, itemId: string, value: string) => {
-    const categoryKey = getCategoryKey(category, vendorId);
+  const updateCategoryQuantity = useCallback((group: CategoryOption["group"], category: string, vendorId: number, itemId: string, value: string) => {
+    const categoryKey = getCategoryKey(group, category, vendorId);
 
     setCategoryQuantities((current) => ({
       ...current,
@@ -531,10 +595,23 @@ export default function StoreHomePage() {
     }));
   }, []);
 
-  const getFilledCount = (category: string, vendorId: number) => {
-    const categoryKey = getCategoryKey(category, vendorId);
+  const getFilledCount = (group: CategoryOption["group"], category: string, vendorId: number) => {
+    const categoryKey = getCategoryKey(group, category, vendorId);
     return Object.values(categoryQuantities[categoryKey] ?? {}).filter((value) => Number(value) > 0).length;
   };
+
+  const handleSelectCategory = useCallback((categoryOption: CategoryOption) => {
+    const categoryKey = getCategoryKey(categoryOption.group, categoryOption.category, categoryOption.vendorId);
+    setVisitedCategoryKeys((current) => ({
+      ...current,
+      [categoryKey]: true,
+    }));
+    setSelectedCategory(categoryOption);
+  }, []);
+
+  const hasSelectedItems = Object.values(categoryQuantities).some((items) => (
+    Object.values(items).some((value) => Number(value) > 0)
+  ));
 
   const fetchCategoryItems = async (categoryOption: CategoryOption) => {
     const response = await api.post("/store/category/items", {
@@ -558,11 +635,14 @@ export default function StoreHomePage() {
     allCategoryItems: Array<{ categoryOption: CategoryOption; items: CategoryItem[] }>,
   ) => {
     return allCategoryItems.flatMap(({ categoryOption, items }) => {
-      const categoryKey = getCategoryKey(categoryOption.category, categoryOption.vendorId);
+      const categoryKey = getCategoryKey(categoryOption.group, categoryOption.category, categoryOption.vendorId);
       const quantities = categoryQuantities[categoryKey] ?? {};
 
       return items.flatMap((item) => {
-        const orderQty = Number(clampQuantity(quantities[item.id] || "0", item.maxAllowedQty));
+        const normalizedOrderQty = usesUnrestrictedQuantityInput(item.category) || categoryOption.group === "mnr"
+          ? sanitizeNonNegativeInteger(quantities[item.id] || "0")
+          : clampQuantity(quantities[item.id] || "0", item.maxAllowedQty);
+        const orderQty = Number(normalizedOrderQty);
         if (!Number.isFinite(orderQty) || orderQty <= 0) {
           return [];
         }
@@ -739,6 +819,11 @@ export default function StoreHomePage() {
     }
   };
 
+  const handleConfirmSubmitAllCategories = async () => {
+    setSubmitConfirmOpen(false);
+    await handleSubmitAllCategories();
+  };
+
   const handleDeleteOrder = async () => {
     if (!selectedOrder) {
       return;
@@ -809,6 +894,78 @@ export default function StoreHomePage() {
       openSubmissionResult("error", resolveSubmitError(error));
     } finally {
       setUpdatingOrderItems(false);
+    }
+  };
+
+  const handleDownloadOrderPdf = () => {
+    if (!selectedOrder) {
+      return;
+    }
+
+    setDownloadingOrderPdf(true);
+
+    try {
+      const detailRows = [
+        ["Order Number", selectedOrder.orderNo],
+        ["Store Name", selectedOrder.storeName || displayStoreName],
+        ["Store Code", selectedOrder.storeCode || displayStoreCode],
+        ["Order Manager", selectedOrder.orderManagerName || selectedOrder.orderManagerId || "-"],
+        ["Order Date", formatDisplayDate(selectedOrder.orderDate)],
+        ["Delivery Date", formatDisplayDate(selectedOrder.deliveryDate)],
+        [
+          "Cut Off Date",
+          formatDisplayDate(selectedOrder.cutOfDate) === "-"
+            ? "-"
+            : `${formatDisplayDate(selectedOrder.cutOfDate)} 10:45`,
+        ],
+      ];
+
+      const document = new jsPDF();
+
+      document.setFontSize(16);
+      document.text(`Store Order ${selectedOrder.orderNo}`, 14, 18);
+
+      autoTable(document, {
+        startY: 26,
+        theme: "grid",
+        body: detailRows,
+        styles: {
+          fontSize: 10,
+        },
+        columnStyles: {
+          0: {
+            fillColor: [249, 250, 251],
+            fontStyle: "bold",
+            textColor: [55, 65, 81],
+            cellWidth: 48,
+          },
+        },
+      });
+
+      autoTable(document, {
+        startY: (document as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY
+          ? ((document as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 26) + 10
+          : 70,
+        theme: "grid",
+        head: [["Item ID", "Category", "Packno", "Description", "Order Qty"]],
+        body: selectedOrder.details.map((item) => [
+          String(item.itemId),
+          item.category,
+          item.packno,
+          item.description,
+          item.orderQty,
+        ]),
+        styles: {
+          fontSize: 10,
+        },
+        headStyles: {
+          fillColor: [31, 41, 55],
+        },
+      });
+
+      document.save(`${selectedOrder.orderNo || "store-order"}.pdf`);
+    } finally {
+      setDownloadingOrderPdf(false);
     }
   };
 
@@ -886,6 +1043,7 @@ export default function StoreHomePage() {
     if (!orderDate) {
       setCategories([]);
       setOrders([]);
+      setVisitedCategoryKeys({});
       setCategoryQuantities({});
       setSelectedCategory(null);
       setSelectedOrder(null);
@@ -914,9 +1072,16 @@ export default function StoreHomePage() {
         const nextOrders = normalizeOrders(response.data);
         setCategories(nextCategories);
         setOrders(nextOrders);
+        setVisitedCategoryKeys((current) => {
+          const allowedKeys = new Set(nextCategories.map((item) => getCategoryKey(item.group, item.category, item.vendorId)));
+
+          return Object.fromEntries(
+            Object.entries(current).filter(([key, value]) => allowedKeys.has(key) && value),
+          );
+        });
         setCategoryQuantities((current) => {
           const nextState = nextCategories.reduce<CategoryQuantitiesState>((accumulator, categoryOption) => {
-            const categoryKey = getCategoryKey(categoryOption.category, categoryOption.vendorId);
+            const categoryKey = getCategoryKey(categoryOption.group, categoryOption.category, categoryOption.vendorId);
             accumulator[categoryKey] = current[categoryKey] ?? {};
             return accumulator;
           }, {});
@@ -928,7 +1093,12 @@ export default function StoreHomePage() {
             return null;
           }
 
-          return nextCategories.find((item) => item.category === current.category && item.vendorId === current.vendorId) ?? null;
+          return nextCategories.find((item) => (
+            item.group === current.group
+            && item.category === current.category
+            && item.vendorId === current.vendorId
+            && item.canAddItems
+          )) ?? null;
         });
         setSelectedOrder((current) => {
           if (!current) {
@@ -981,6 +1151,13 @@ export default function StoreHomePage() {
               </div>
             </div>
             <div className="flex items-center gap-4">
+              <button
+                className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-brand-300 hover:text-brand-700"
+                onClick={() => navigate("/home/previous-orders")}
+                type="button"
+              >
+                Previous Orders
+              </button>
               <div className="text-right">
                 <p className="text-sm font-semibold text-gray-900">Hello {displayName}</p>
                 <p className="text-xs text-gray-500">Store Code: {displayStoreCode}</p>
@@ -1006,7 +1183,16 @@ export default function StoreHomePage() {
                     id="orderDate"
                     className="h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 shadow-theme-xs outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10"
                     value={orderDate}
-                    onChange={(event) => setOrderDate(event.target.value)}
+                    onChange={(event) => {
+                      setCategories([]);
+                      setOrders([]);
+                      setSelectedCategory(null);
+                      setSelectedOrder(null);
+                      setCategoryQuantities({});
+                      setCategoryError(null);
+                      setVisitedCategoryKeys({});
+                      setOrderDate(event.target.value);
+                    }}
                   >
                     <option value="">Select Date</option>
                     {orderDateOptions.map((option) => (
@@ -1053,45 +1239,109 @@ export default function StoreHomePage() {
                     </div>
                   ) : null}
 
-                  <Label>Categories</Label>
                   {loadingCategories ? (
                     <p className="mt-2 text-sm text-gray-500">Loading categories...</p>
                   ) : categoryError ? (
                     <p className="mt-2 text-sm text-error-600">{categoryError}</p>
                   ) : categories.length ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {categories.map((category) => {
-                        const isActive = selectedCategory?.category === category.category && selectedCategory.vendorId === category.vendorId;
+                    <div className="mt-3 space-y-5">
+                      {([
+                        { title: "Normal Categories", group: "normal" as const },
+                        { title: "MNR Categories", group: "mnr" as const },
+                      ]).map((section) => {
+                        const sectionCategories = categories.filter((category) => category.group === section.group);
+
+                        if (!sectionCategories.length) {
+                          return null;
+                        }
 
                         return (
-                          <button
-                            key={`${category.category}-${category.vendorId}`}
-                            className={[
-                              "relative inline-flex items-center rounded-full border px-3 py-1.5 text-sm font-semibold transition",
-                              isActive
-                                ? "border-brand-500 bg-brand-500 text-white"
-                                : "border-gray-200 bg-white text-gray-700 hover:border-brand-300 hover:text-brand-700",
-                            ].join(" ")}
-                            onClick={() => setSelectedCategory(category)}
-                            type="button"
-                          >
-                            {category.category}
-                            {getFilledCount(category.category, category.vendorId) ? (
-                              <span className="group/badge absolute -right-1 -top-1">
-                                <span className={[
-                                  "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold",
-                                  isActive ? "bg-red-500 text-white" : "bg-red-500 text-white",
-                                ].join(" ")}>
-                                  {getFilledCount(category.category, category.vendorId)}
-                                </span>
-                                <span className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-56 rounded-lg bg-gray-900 px-3 py-2 text-left text-xs font-medium leading-5 text-white shadow-lg group-hover/badge:block">
-                                  This denotes number of item in this category added in this order.
-                                </span>
-                              </span>
-                            ) : null}
-                          </button>
+                          <div key={section.group} className="space-y-2 border rounded-lg border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-500">{section.title}</p>
+                            <div className="flex flex-wrap gap-2">
+                              {sectionCategories.map((category) => {
+                                const isActive = selectedCategory?.group === category.group && selectedCategory.category === category.category && selectedCategory.vendorId === category.vendorId;
+                                const categoryKey = getCategoryKey(category.group, category.category, category.vendorId);
+                                const isVisited = visitedCategoryKeys[categoryKey] === true;
+                                const isDisabled = !category.canAddItems;
+
+                                return (
+                                  <div key={categoryKey} className="relative group/disabled-tooltip">
+                                    <button
+                                      className={[
+                                        "group/category relative inline-flex items-center rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+                                        isDisabled
+                                          ? "cursor-not-allowed border-red-200 bg-red-50 text-red-600"
+                                          : "",
+                                        isActive
+                                          ? "border-brand-500 bg-brand-500 text-white"
+                                          : isVisited
+                                            ? "border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-400 hover:bg-amber-100"
+                                            : "border-gray-200 bg-white text-gray-700 hover:border-brand-300 hover:text-brand-700",
+                                      ].join(" ")}
+                                      onClick={() => {
+                                        if (isDisabled) {
+                                          return;
+                                        }
+
+                                        handleSelectCategory(category);
+                                      }}
+                                      disabled={isDisabled}
+                                      type="button"
+                                    >
+                                      {category.category}
+                                      {isVisited ? (
+                                        <span className={[
+                                          "ml-2 inline-flex h-2.5 w-2.5 rounded-full",
+                                          isActive ? "bg-white/90" : "bg-amber-500",
+                                        ].join(" ")}
+                                        />
+                                      ) : null}
+                                      {getFilledCount(category.group, category.category, category.vendorId) ? (
+                                        <span className="group/badge absolute -right-1 -top-1">
+                                          <span className={[
+                                            "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold",
+                                            isActive ? "bg-red-500 text-white" : "bg-red-500 text-white",
+                                          ].join(" ")}>
+                                            {getFilledCount(category.group, category.category, category.vendorId)}
+                                          </span>
+                                          <span className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-56 rounded-lg bg-gray-900 px-3 py-2 text-left text-xs font-medium leading-5 text-white shadow-lg group-hover/badge:block">
+                                            This denotes number of item in this category added in this order.
+                                          </span>
+                                        </span>
+                                      ) : null}
+                                      {isVisited ? (
+                                        <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white shadow-lg group-hover/category:block group-hover/badge:hidden">
+                                          Visited category
+                                        </span>
+                                      ) : null}
+                                    </button>
+
+                                    {isDisabled ? (
+                                      <span className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-black px-3 py-2 text-xs font-medium text-white shadow-lg group-hover/disabled-tooltip:block">
+                                        Order already posted and cut-off time gone.
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
                         );
                       })}
+                    </div>
+                  ) : null}
+
+                  {!loadingCategories && categories.length && hasSelectedItems ? (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => setSubmitConfirmOpen(true)}
+                        disabled={submittingOrder}
+                        type="button"
+                      >
+                        {submittingOrder ? "Submitting..." : "Submit Order"}
+                      </button>
                     </div>
                   ) : null}
 
@@ -1134,11 +1384,10 @@ export default function StoreHomePage() {
                 vendorId={selectedCategory.vendorId}
                 orderDate={toApiDate(orderDate)}
                 deliveryDate={selectedCategory.deliveryDate}
-                quantities={categoryQuantities[getCategoryKey(selectedCategory.category, selectedCategory.vendorId)] ?? {}}
+                quantities={categoryQuantities[getCategoryKey(selectedCategory.group, selectedCategory.category, selectedCategory.vendorId)] ?? {}}
+                group={selectedCategory.group}
                 onItemsLoaded={syncCategoryItems}
                 onQuantityChange={updateCategoryQuantity}
-                submitting={submittingOrder}
-                onSubmit={handleSubmitAllCategories}
               />
             ) : null}
           </div>
@@ -1228,6 +1477,14 @@ export default function StoreHomePage() {
                     <p>Items: {selectedOrder.detailCount || selectedOrder.details.length}</p>
                     <p className="mt-1">Store: {selectedOrder.storeName || displayStoreName}</p>
                   </div>
+                  <button
+                    className="inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-brand-300 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={handleDownloadOrderPdf}
+                    disabled={downloadingOrderPdf || deletingOrder || updatingOrderItems}
+                    type="button"
+                  >
+                    {downloadingOrderPdf ? "Downloading PDF..." : "Download PDF"}
+                  </button>
                   {Object.keys(editedOrderItems).length ? (
                     <button
                       className="inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -1323,6 +1580,21 @@ export default function StoreHomePage() {
           </div>
         ) : null}
       </Modal>
+
+      <DeleteConfirmModal
+        isOpen={submitConfirmOpen}
+        title="Submit Order"
+        message="Are you sure that you have reviewed all categories and are ready to submit the order?"
+        confirmText="Submit Order"
+        cancelText="Review Again"
+        loading={submittingOrder}
+        onClose={() => {
+          if (!submittingOrder) {
+            setSubmitConfirmOpen(false);
+          }
+        }}
+        onConfirm={handleConfirmSubmitAllCategories}
+      />
 
       <DeleteConfirmModal
         isOpen={deleteConfirmOpen}

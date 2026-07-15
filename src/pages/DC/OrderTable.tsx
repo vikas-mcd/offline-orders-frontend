@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../../lib/api";
 
 type DCOrderRecord = {
@@ -22,6 +22,17 @@ type DCOrdersResponse = {
 };
 
 const DEFAULT_PAGE_SIZE = 10;
+
+const downloadExcelBlob = (blobData: BlobPart, fileName: string) => {
+  const blobUrl = window.URL.createObjectURL(new Blob([blobData]));
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(blobUrl);
+};
 
 const toApiDate = (value: string) => {
   const [day, month, year] = value.split("-");
@@ -105,8 +116,43 @@ export default function OrderTable({
   const [totalOrders, setTotalOrders] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [bulkDownloading, setBulkDownloading] = useState(false);
   const [downloadingOrderId, setDownloadingOrderId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadOrders = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await api.get("/dc/orders", {
+        params: {
+          ...(selectedStore !== "all" ? { store_code: selectedStore } : {}),
+          ...(selectedDate ? { order_date: toApiDate(selectedDate) } : {}),
+          page,
+          page_size: pageSize,
+        },
+      });
+
+      const normalizedResponse = normalizeOrdersResponse(response.data);
+      setOrders(normalizedResponse.orders);
+      setTotalOrders(normalizedResponse.total_orders);
+      setTotalPages(normalizedResponse.total_pages);
+      setPage(normalizedResponse.page);
+      setPageSize(normalizedResponse.page_size);
+    } catch (requestError) {
+      setOrders([]);
+      setTotalOrders(0);
+      setTotalPages(1);
+      setError(
+        typeof requestError === "string"
+          ? requestError
+          : "Unable to load DC orders.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [page, pageSize, selectedDate, selectedStore]);
 
   useEffect(() => {
     setPage(1);
@@ -115,77 +161,67 @@ export default function OrderTable({
   useEffect(() => {
     let cancelled = false;
 
-    const loadOrders = async () => {
-      setLoading(true);
-      setError(null);
+    const syncOrders = async () => {
+      await loadOrders();
 
-      try {
-        const response = await api.get("/dc/orders", {
-          params: {
-            ...(selectedStore !== "all" ? { store_code: selectedStore } : {}),
-            ...(selectedDate ? { order_date: toApiDate(selectedDate) } : {}),
-            page,
-            page_size: pageSize,
-          },
-        });
-
-        if (cancelled) {
-          return;
-        }
-
-        const normalizedResponse = normalizeOrdersResponse(response.data);
-        setOrders(normalizedResponse.orders);
-        setTotalOrders(normalizedResponse.total_orders);
-        setTotalPages(normalizedResponse.total_pages);
-        setPage(normalizedResponse.page);
-        setPageSize(normalizedResponse.page_size);
-      } catch (requestError) {
-        if (!cancelled) {
-          setOrders([]);
-          setTotalOrders(0);
-          setTotalPages(1);
-          setError(
-            typeof requestError === "string"
-              ? requestError
-              : "Unable to load DC orders.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      if (cancelled) {
+        return;
       }
     };
 
-    loadOrders();
+    syncOrders();
 
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, selectedDate, selectedStore]);
+  }, [loadOrders]);
+
+  const refreshOrders = async () => {
+    await loadOrders();
+  };
 
   const handleExcelDownload = async (orderId: number, storeName: string, storeCode: string) => {
     setDownloadingOrderId(orderId);
+    setError(null);
 
     try {
       const response = await api.get(`/dc/order/view/${orderId}/excel`, {
         responseType: "blob",
       });
 
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
       const safeStoreName = storeName.trim() || "store";
       const safeStoreCode = storeCode.trim() || `dc-order-${orderId}`;
-      link.href = blobUrl;
-      link.download = `${safeStoreName} (${safeStoreCode}).xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
+      downloadExcelBlob(response.data, `${safeStoreName} (${safeStoreCode}).xlsx`);
+      await refreshOrders();
     } catch (requestError) {
       setError(typeof requestError === "string" ? requestError : "Unable to download order Excel.");
     } finally {
       setDownloadingOrderId(null);
+    }
+  };
+
+  const handleBulkExcelDownload = async () => {
+    setBulkDownloading(true);
+    setError(null);
+
+    try {
+      const response = await api.get("/dc/orders/bulk-download/excel", {
+        params: {
+          ...(selectedStore !== "all" ? { store_code: selectedStore } : {}),
+          ...(selectedDate ? { order_date: toApiDate(selectedDate) } : {}),
+        },
+        responseType: "blob",
+      });
+
+      const fileSuffix = [selectedStore !== "all" ? selectedStore : "all-stores", selectedDate || "all-dates"]
+        .filter(Boolean)
+        .join("_");
+      downloadExcelBlob(response.data, `dc-orders-${fileSuffix}.xlsx`);
+      await refreshOrders();
+    } catch (requestError) {
+      setError(typeof requestError === "string" ? requestError : "Unable to download bulk order Excel.");
+    } finally {
+      setBulkDownloading(false);
     }
   };
 
@@ -197,6 +233,14 @@ export default function OrderTable({
             Received Orders
           </p>
         </div>
+        <button
+          className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={handleBulkExcelDownload}
+          disabled={loading || bulkDownloading || downloadingOrderId !== null || !orders.length}
+          type="button"
+        >
+          {bulkDownloading ? "Downloading..." : "Bulk Download"}
+        </button>
       </div>
 
       {error ? (

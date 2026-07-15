@@ -12,6 +12,7 @@ import DcHomePage from "./pages/DC";
 import DcOrderDetailPage from "./pages/DC/OrderDetail";
 import SignIn from "./pages/AuthPages/SignIn";
 import StoreHomePage from "./pages/Store";
+import StorePreviousOrdersPage from "./pages/Store/PreviousOrders";
 
 function RoleProtectedRoute({
   allowedRole,
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/" element={<LoginRedirect role="restaurant" />} />
         <Route path="/dc" element={<LoginRedirect role="dc" />} />
         <Route path="/home" element={<RoleProtectedRoute allowedRole="restaurant"><StoreHomePage /></RoleProtectedRoute>} />
+        <Route path="/home/previous-orders" element={<RoleProtectedRoute allowedRole="restaurant"><StorePreviousOrdersPage /></RoleProtectedRoute>} />
         <Route path="/dc/home" element={<RoleProtectedRoute allowedRole="dc"><DcHomePage /></RoleProtectedRoute>} />
         <Route path="/dc/orders/:orderId" element={<RoleProtectedRoute allowedRole="dc"><DcOrderDetailPage /></RoleProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />

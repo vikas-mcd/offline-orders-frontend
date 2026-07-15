@@ -137,10 +137,6 @@ export default function DcHomePage() {
                 DC Dashboard
               </p>
               <h2 className="mt-1 text-2xl font-semibold text-gray-900">Order Received</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-600">
-                Review received store orders with placeholder filters until the real DC APIs are connected.
-              </p>
-
               <div className="mt-5 grid gap-3 md:grid-cols-2">
                 <div>
                   <Label htmlFor="storeFilter">Store</Label>
